@@ -69,6 +69,9 @@ CI (`.github/workflows/ci.yml`) runs `npm run check` and `npm test` on every PR 
   (`SWIPE_HOLD_MS`, moving under `SWIPE_SLOP_PX`; `hooks/useAyahLongPress`) or a right click opens the verse's menu
   (`components/page/AyahMenu.tsx`: copy, share/copy link, bookmark, similar verses, Browse; `lib/ayahActions.ts`).
   Bookmarks are in localStorage "bookmarks" and listed on the Read home page. A mouse still selects and copies text.
+  The reader keeps the screen on (`hooks/useKeepAwake`, `lib/keepAwake.ts`: Screen Wake Lock while `/read` is open,
+  let go after 10 minutes without a touch, scroll or key and taken again on the next, and again when the page comes back;
+  Settings → Mushaf layout → Keep screen on, localStorage "keepScreenOn"). Follow mode and Memorize hold their own locks.
 - **Mushaf rendering** (`components/page/QuranPage.tsx`): pages are drawn like quran.com, from the King Fahd
   Complex's QCF V2 fonts (the 1421H Madinah print): one font per page, each word one glyph (`QuranWord.glyph`),
   on its printed line. Pages follow that print too (36 pages differ from the older 1405H print, e.g. 120-123,

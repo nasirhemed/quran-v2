@@ -6,6 +6,7 @@ import { getVoiceSupport } from "@/recitation/support";
 import { useQuery } from "@tanstack/react-query";
 import { setMushafLayout, useMushafLayout, useMushafPages } from "@/hooks/useMushafLayout";
 import { MUSHAF_LAYOUTS, type MushafLayoutDef } from "@/lib/mushaf/layouts";
+import { keepAwakeSupported, setKeepScreenOn, useKeepScreenOnSetting } from "@/hooks/useKeepAwake";
 import { setPageSpread, usePageSpreadSetting, type PageSpreadSetting } from "@/hooks/usePageSpread";
 
 // The voice model manager pulls in the model store; load it only when Settings opens.
@@ -123,6 +124,43 @@ function PageSpreadPicker() {
   );
 }
 
+/** Keep the screen on while the mushaf is open (useKeepAwake). */
+function KeepScreenOnToggle() {
+  const on = useKeepScreenOnSetting();
+  return (
+    <div className="bg-card border border-edge/80 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0">
+        <div className="text-sm font-semibold text-ink">Keep screen on</div>
+        <div className="text-xs text-muted mt-0.5">
+          {keepAwakeSupported
+            ? "While a mushaf page is open. It sleeps again after 10 minutes without a touch."
+            : "This browser can't keep the screen on."}
+        </div>
+      </div>
+      <div className="inline-flex rounded-xl border border-edge bg-card2 p-1 gap-0.5" role="radiogroup" aria-label="Keep screen on">
+        {[
+          { v: true, label: "While reading" },
+          { v: false, label: "Off" },
+        ].map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            role="radio"
+            aria-checked={on === o.v}
+            disabled={!keepAwakeSupported}
+            onClick={() => setKeepScreenOn(o.v)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all disabled:opacity-50 ${
+              on === o.v ? "bg-card text-ink shadow-sm" : "text-muted hover:text-ink"
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   const { theme, toggle } = useTheme();
   const voiceSupported = getVoiceSupport().supported;
@@ -192,6 +230,7 @@ export default function SettingsPage() {
       <Section title="Mushaf layout">
         <MushafLayoutPicker />
         <PageSpreadPicker />
+        <KeepScreenOnToggle />
       </Section>
 
       <Section title="Mushaf pages">
