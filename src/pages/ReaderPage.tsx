@@ -1,3 +1,4 @@
+import { useKeepAwake } from "@/hooks/useKeepAwake";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState, type CSSProperties, type MutableRefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigation } from "@/hooks/useNavigation";
@@ -53,6 +54,9 @@ export default function ReaderPage() {
       return next;
     });
   }, []);
+
+  // Phones dim and lock after their own short screen timeout; keep the page lit while it is open.
+  useKeepAwake();
 
   const mushaf = useMushafPages();
   const pages = mushaf.data?.pages;
