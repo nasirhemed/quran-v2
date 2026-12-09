@@ -183,6 +183,8 @@ describe("missingSurahs", () => {
     expect(missingSurahs(r, [{ s: 5, a: 120 }, { s: 6, a: 1 }, { s: 6, a: 2 }])).toEqual([6]);
     expect(missingSurahs(r, [{ s: 5, a: 1 }])).toEqual([]);
     expect(missingSurahs(RECITERS[0], [{ s: 6, a: 1 }])).toEqual([]);
+    const sabr = RECITERS.find((x) => x.id === "sabr-al-hakm")!;
+    expect(missingSurahs(sabr, [{ s: 1, a: 1 }, { s: 4, a: 176 }, { s: 114, a: 6 }])).toEqual([]);
   });
 });
 
