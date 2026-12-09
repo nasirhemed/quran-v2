@@ -1,6 +1,7 @@
 /**
- * Upload a pack to Vercel Blob, laid out the way the app downloads it:
- *   <base url>/<pack id>/<version>/<file>          (src/recitation/asr/modelStore.ts, src/lib/mushaf/pack.ts)
+ * Upload a pack to our Cloudflare R2 bucket, laid out the way the app downloads it:
+ *   <base url>/<pack id>/<version>/<file>          (src/recitation/asr/modelStore.ts, src/lib/mushaf/pack.ts,
+ *                                                    src/lib/memorize.ts)
  *
  *   npm run upload-models -- <folder with the pack's files> [pack id]
  *
@@ -10,14 +11,10 @@
  * file list is the manifest.json that scripts/split-ayahs.ts --clips writes beside them (not uploaded: each
  * surah's folder has its own).
  *
- * The token comes from BLOB_READ_WRITE_TOKEN, or from `.env.local` (gitignored) in this folder: paste the line
- * from Vercel → Storage → your Blob store → .env.local, or run `vercel env pull .env.local`.
- *
- * Or to Cloudflare R2 (the reciters' clips: thousands of files, more than Blob's free plan allows), with --r2:
- *   npm run upload-models -- <dir> recitation-<id> --r2
- * over R2's S3 API, from R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_PUBLIC_URL (the bucket's
- * public URL, e.g. https://pub-….r2.dev) and R2_BUCKET (default itqan-bucket). The bucket's
- * CORS policy must allow GET from any origin, with the Range header. Then print VITE_AUDIO_BASE_URL.
+ * Over R2's S3 API, from R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_PUBLIC_URL (the bucket's public
+ * URL, e.g. https://pub-….r2.dev) and R2_BUCKET (default itqan-bucket), from the environment or `.env.local`
+ * (gitignored) in this folder. The bucket's CORS policy must allow GET/HEAD from any origin, with the Range header.
+ * (Everything used to be on Vercel Blob; its free plan is too small for thousands of clips, so it all moved to R2.)
  *
  * Every file is checked against the pack's size and SHA-256 before upload, so a wrong model (e.g. v3.1 instead
  * of v3) never reaches users. Files already uploaded with the right size are skipped. Afterwards the script
@@ -28,7 +25,6 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { head, put } from "@vercel/blob";
 import { DEFAULT_PACK, MODEL_PACKS } from "../src/recitation/asr/modelPack";
 import { MUSHAF_PACK, type MushafManifest } from "../src/lib/mushaf/pack";
 
@@ -47,9 +43,7 @@ function mushafPack(): Pack {
   return { ...manifest, files: [...manifest.files, { name: "manifest.json", bytes: text.length, sha256 }] };
 }
 
-const argv = process.argv.slice(2);
-const toR2 = argv.includes("--r2");
-const [dir, packId = DEFAULT_PACK.id] = argv.filter((a) => a !== "--r2");
+const [dir, packId = DEFAULT_PACK.id] = process.argv.slice(2);
 /** A hosted reciter's clips, as listed by split-ayahs' manifest.json in `dir`. */
 function recitationPack(): Pack {
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")) as Omit<Pack, "id">;
@@ -63,18 +57,9 @@ if (!dir || !pack) {
   process.exit(1);
 }
 if (fs.existsSync(".env.local")) process.loadEnvFile(".env.local"); // never overrides what is already set
-if (toR2) {
-  const missing = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_PUBLIC_URL"].filter((v) => !process.env[v]);
-  if (missing.length) {
-    console.error(`--r2 needs ${missing.join(", ")} (in the environment or quran-v2/.env.local).`);
-    process.exit(1);
-  }
-} else if (!process.env.BLOB_READ_WRITE_TOKEN) {
-  console.error(
-    "No BLOB_READ_WRITE_TOKEN. Put this line in quran-v2/.env.local (it is gitignored):\n" +
-      '  BLOB_READ_WRITE_TOKEN="vercel_blob_rw_…"\n' +
-      "Copy it from Vercel → Storage → your Blob store → .env.local tab.",
-  );
+const missing = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_PUBLIC_URL"].filter((v) => !process.env[v]);
+if (missing.length) {
+  console.error(`upload-models needs ${missing.join(", ")} (in the environment or quran-v2/.env.local).`);
   process.exit(1);
 }
 
@@ -85,27 +70,6 @@ interface Store {
   existing(pathname: string, bytes: number): Promise<string | null>;
   put(pathname: string, local: string, bytes: number, contentType: string): Promise<string>;
 }
-
-const blobStore: Store = {
-  async existing(pathname, bytes) {
-    const e = await head(pathname).catch(() => null);
-    return e && e.size === bytes ? e.url : null;
-  },
-  async put(pathname, local, bytes, contentType) {
-    // small files go up as a Buffer: a stream can't be re-read when the Blob client retries a request
-    // ("Response body object should not be disturbed or locked")
-    const body = bytes > 8 << 20 ? fs.createReadStream(local) : fs.readFileSync(local);
-    const res = await put(pathname, body, {
-      access: "public",
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      multipart: bytes > 8 << 20,
-      contentType,
-      cacheControlMaxAge: CACHE_SECONDS,
-    });
-    return res.url;
-  },
-};
 
 async function r2Store(): Promise<Store> {
   const env = process.env as Record<string, string>;
@@ -127,7 +91,7 @@ async function r2Store(): Promise<Store> {
         new PutObjectCommand({
           Bucket: bucket,
           Key: pathname,
-          Body: fs.readFileSync(local), // clips and fonts are small; a Buffer survives the client's retries
+          Body: fs.readFileSync(local), // a Buffer survives the client's retries (a stream can't be re-read); models are ~130 MB at most
           ContentType: contentType,
           CacheControl: `public, max-age=${CACHE_SECONDS}, immutable`,
         }),
@@ -137,7 +101,7 @@ async function r2Store(): Promise<Store> {
   };
 }
 
-const store = toR2 ? await r2Store() : blobStore;
+const store = await r2Store();
 
 async function sha256(file: string) {
   const h = createHash("sha256");
@@ -180,4 +144,4 @@ await Promise.all(
     for (let f = queue.shift(); f; f = queue.shift()) await upload(f);
   }),
 );
-console.log(`\n${toR2 ? "VITE_AUDIO_BASE_URL" : "VITE_MODEL_BASE_URL"}=${base}`);
+console.log(`\nVITE_MODEL_BASE_URL=${base}`);

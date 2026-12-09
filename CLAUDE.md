@@ -175,9 +175,11 @@ CI (`.github/workflows/ci.yml`) runs `npm run check` and `npm test` on every PR 
   `getVoiceSupport()` (`src/recitation/support.ts`) says yes. Model packs (`src/recitation/asr/modelPack.ts`)
   are downloaded to OPFS by `asr/modelStore.ts` (resumable, SHA-256 checked) from
   `$VITE_MODEL_BASE_URL/<pack id>/<version>/<file>`. For local testing, `MODELS_DIR=<dir> npm run dev`
-  (or `preview`) serves `<dir>/<pack id>/<version>/<file>` at `/models`, with Range support. Packs are hosted on
-  Vercel Blob for now (R2 later): `BLOB_READ_WRITE_TOKEN=… npm run upload-models -- <dir> [pack id]` checks
-  each file's SHA-256, uploads it to that layout, verifies CORS + Range, and prints the base URL.
+  (or `preview`) serves `<dir>/<pack id>/<version>/<file>` at `/models`, with Range support. Everything hosted (model
+  packs, mushaf fonts, reciters' clips) is on Cloudflare R2, bucket `itqan-bucket`, public at its r2.dev URL, which is
+  `VITE_MODEL_BASE_URL` (moved off Vercel Blob, whose free plan is too small): `npm run upload-models -- <dir> [pack id]`
+  (S3 API, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL`) checks each file's SHA-256,
+  uploads it to that layout, verifies CORS + Range, and prints the base URL.
 - **Live ASR (M3)**: `src/recitation/asr/` is plain TS tested in Node — `resample.ts` (= scipy
   `resample_poly`), `features/kaldiFbank.ts` (= kaldi-native-fbank), `pipeline.ts` (61-frame windows every 48,
   greedy CTC), `vad.ts`, `ring.ts`. `workers/asr.worker.ts` and `workers/capture.worklet.ts` are thin hosts;
@@ -215,9 +217,8 @@ CI (`.github/workflows/ci.yml`) runs `npm run check` and `npm test` on every PR 
   `hosted` (`lib/memorize.ts`): `scripts/split-ayahs.ts` (`npm run split-ayahs -- <file> <surah> --clips`) cuts them
   into everyayah-named clips (model B + the Verify-mode skeleton alignment, `engine/split.ts`; each cut in the
   pause between ayat, a letter shared across joined ayat kept with the earlier one) with a `manifest.json`, and
-  `npm run upload-models -- <clips dir> recitation-<id> --r2` hosts them on Cloudflare R2 (S3 API, `R2_*` env, bucket
-  `itqan-bucket`: thousands of clips are past Vercel Blob's free plan); the app reads them from `VITE_AUDIO_BASE_URL`
-  (the bucket's r2.dev URL, falling back to `VITE_MODEL_BASE_URL`). The cut times are kept in
+  `npm run upload-models -- <clips dir> recitation-<id>` hosts them on R2 beside the model packs
+  (`VITE_MODEL_BASE_URL`). The cut times are kept in
   `scripts/hosted/<id>.json` (Sabr Al Hakm: all 114 surahs, from midad.com), so `npm run cut-hosted -- <id> <dir>` re-downloads
   the recordings and recuts the same clips, with one manifest, without the model; the setup screen
   disables Start for a range outside the surahs a hosted reciter has. Built from
