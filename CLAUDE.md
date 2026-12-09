@@ -215,7 +215,11 @@ CI (`.github/workflows/ci.yml`) runs `npm run check` and `npm test` on every PR 
   `hosted` (`lib/memorize.ts`): `scripts/split-ayahs.ts` (`npm run split-ayahs -- <file> <surah> --clips`) cuts them
   into everyayah-named clips (model B + the Verify-mode skeleton alignment, `engine/split.ts`; each cut in the
   pause between ayat, a letter shared across joined ayat kept with the earlier one) with a `manifest.json`, and
-  `npm run upload-models -- <clips dir> recitation-<id>` hosts them beside the model packs; the setup screen
+  `npm run upload-models -- <clips dir> recitation-<id> --r2` hosts them on Cloudflare R2 (S3 API, `R2_*` env, bucket
+  `itqan-bucket`: thousands of clips are past Vercel Blob's free plan); the app reads them from `VITE_AUDIO_BASE_URL`
+  (the bucket's r2.dev URL, falling back to `VITE_MODEL_BASE_URL`). The cut times are kept in
+  `scripts/hosted/<id>.json` (Sabr Al Hakm: all 114 surahs, from midad.com), so `npm run cut-hosted -- <id> <dir>` re-downloads
+  the recordings and recuts the same clips, with one manifest, without the model; the setup screen
   disables Start for a range outside the surahs a hosted reciter has. Built from
   a car test (prototype logs): the mic opens once at Start and stays open (opening it per turn gained nothing and
   flips Bluetooth between call and media modes); Chrome on Android suspends the AudioContext when the reciter

@@ -36,6 +36,8 @@ export interface Reciter {
   hosted?: { pack: string; version: string; surahs: number[] };
 }
 
+const ALL_SURAHS = Array.from({ length: 114 }, (_, i) => i + 1);
+
 export const RECITERS: Reciter[] = [
   { id: "ali-jaber", name: "Ali Jaber", folder: "Ali_Jaber_64kbps" },
   { id: "husary", name: "Mahmoud Khalil al-Husary", folder: "Husary_128kbps" },
@@ -43,19 +45,23 @@ export const RECITERS: Reciter[] = [
   { id: "minshawi", name: "Muhammad Siddiq al-Minshawi", folder: "Minshawy_Murattal_128kbps" },
   { id: "abdulbasit", name: "Abdul Basit (murattal)", folder: "Abdul_Basit_Murattal_192kbps" },
   { id: "alafasy", name: "Mishary al-Afasy", folder: "Alafasy_128kbps" },
-  // whole-surah recordings (midad.com recitation 867), split into ayahs by scripts/split-ayahs.ts
-  { id: "sabr-al-hakm", name: "Sabr Al Hakm", hosted: { pack: "recitation-sabr-al-hakm", version: "1", surahs: [5] } },
+  // whole-surah recordings (midad.com collection 464300, all 114 surahs), split into ayahs by scripts/split-ayahs.ts
+  { id: "sabr-al-hakm", name: "Sabr Al Hakm", hosted: { pack: "recitation-sabr-al-hakm", version: "1", surahs: ALL_SURAHS } },
 ];
 
 export const DEFAULT_RECITER = RECITERS[0];
 
 const pad3 = (n: number) => String(n).padStart(3, "0");
 
-/** Where hosted recitations are: VITE_MODEL_BASE_URL, or `/models` (served from MODELS_DIR by the dev server). */
-const hostedBase = () => (import.meta.env?.VITE_MODEL_BASE_URL || "/models").replace(/\/$/, "");
+/**
+ * Where hosted recitations are: VITE_AUDIO_BASE_URL (our Cloudflare R2 bucket's public URL: thousands of clips are
+ * past Vercel Blob's free plan), else VITE_MODEL_BASE_URL, else `/models` (served from MODELS_DIR by the dev server).
+ */
+const hostedBase = () =>
+  (import.meta.env?.VITE_AUDIO_BASE_URL || import.meta.env?.VITE_MODEL_BASE_URL || "/models").replace(/\/$/, "");
 
 /**
- * The verse's MP3. everyayah.com sends CORS `*`, and so does our Blob store, so the page's COEP allows both
+ * The verse's MP3. everyayah.com sends CORS `*`, and so do our Blob store and R2 bucket (no CORP header, so always a CORS fetch), so the page's COEP allows both
  * with crossorigin="anonymous" / fetch.
  */
 export const verseAudioUrl = (r: Reciter, v: Verse, base = hostedBase()) =>
