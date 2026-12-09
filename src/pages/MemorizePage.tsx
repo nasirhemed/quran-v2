@@ -353,7 +353,7 @@ export default function MemorizePage() {
               ))}
             </select>
           </div>
-          {reciter.hosted && !missing.length && (
+          {reciter.hosted && reciter.hosted.surahs.length < 114 && !missing.length && (
             <p className="text-xs text-muted -mt-1 pb-1">Only {reciter.hosted.surahs.map((s) => names[s - 1] ?? s).join(", ")} so far.</p>
           )}
           {!justListen && availability && !useModel && (
