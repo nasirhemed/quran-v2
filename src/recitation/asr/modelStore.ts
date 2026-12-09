@@ -144,7 +144,7 @@ export class ModelStore {
         hashFrom = sha256.create();
         onBytes(0);
       } else if (have > 0) {
-        // Cross-origin, browsers hide Content-Range unless the host exposes it (Vercel Blob doesn't); Content-Length
+        // Cross-origin, browsers hide Content-Range unless the host exposes it (Vercel Blob didn't; R2 does); Content-Length
         // is always visible. The SHA-256 check at the end catches anything these miss.
         const range = res.headers.get("Content-Range");
         const length = res.headers.get("Content-Length");

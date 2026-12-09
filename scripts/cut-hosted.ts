@@ -3,7 +3,7 @@
  * speech model: download each whole-surah recording, cut it with ffmpeg, write the manifest.
  *
  *   npm run cut-hosted -- <reciter id> [out dir] [--surahs 4,5]
- *   npm run upload-models -- <out dir> recitation-<reciter id> --r2
+ *   npm run upload-models -- <out dir> recitation-<reciter id>
  *
  * The cut times are scripts/hosted/<reciter id>.json: { source, recitations: { surah: midad recitation id },
  * timings: { surah: [[ayah, start, end], …] } } (ayah 0 = the basmala). The recordings come from midad.com:
