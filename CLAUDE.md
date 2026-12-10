@@ -142,8 +142,10 @@ CI (`.github/workflows/ci.yml`) runs `npm run check` and `npm test` on every PR 
   `generateQuestions` weights starts (trap ≥ 0.4) by passage difficulty², never reuses a page, spreads across
   surahs, and skips starts its surah repeats word for word (`promptLength` null). The prompt stops where the start
   verse parts from a look-alike that opens the same way (وَإِذَا بُشِّرَ أَحَدُهُم in 43:17, as 16:58), as teachers'
-  questions do; otherwise 5 words, or as many as tell it apart in its surah. Checking shows the passage; verses
-  with a look-alike ≥ `SHOW_STRENGTH` stand out with up to two look-alikes beneath, both marked by `compareVerses`
+  questions do; otherwise 5 words, or as many as tell it apart in its surah. Kept simple while reciting: read
+  along (the mic) writes out only what has been heard, as plain running text, with no look-alikes or markers, and
+  moves on to the check when the passage is done. Checking shows the passage as plain text; "Show look-alikes" then
+  lays out the verses with a look-alike ≥ `SHOW_STRENGTH` on their own, with up to two look-alikes beneath, both marked by `compareVerses`
   ("diff" = where they part), and for an identical look-alike, how the other place goes on. The setup screen must
   never block on data loading — Start disables instead.
   Validated against two outside sources (tests/practice): a teacher's 95 recitation questions with the look-alikes
