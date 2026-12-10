@@ -22,13 +22,11 @@ interface Settings {
   count: number;
   /** listen while the question is open and show each verse once it has been recited */
   readAlong: boolean;
-  /** with read along: show a recited verse's look-alikes straight away, not only once the passage is done */
-  lookAlikesWhileReading: boolean;
 }
 
 const COUNT_OPTIONS = [3, 5, 10];
 const STORAGE_KEY = "practice";
-const DEFAULTS: Settings = { range: { type: "juz", from: 1, to: 30 }, count: 5, readAlong: false, lookAlikesWhileReading: false };
+const DEFAULTS: Settings = { range: { type: "juz", from: 1, to: 30 }, count: 5, readAlong: false };
 /** Where a verse parts from its look-alike. */
 const DIFF_BG = "rgb(var(--gold-rgb) / 0.28)";
 
@@ -39,7 +37,7 @@ function loadSettings(): Settings {
     const max = type === "juz" ? 30 : 114;
     const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= max;
     if ((type === "juz" || type === "surah") && ok(s.range.from) && ok(s.range.to) && COUNT_OPTIONS.includes(s.count)) {
-      return { range: { type, from: s.range.from, to: s.range.to }, count: s.count, readAlong: s.readAlong === true, lookAlikesWhileReading: s.lookAlikesWhileReading === true };
+      return { range: { type, from: s.range.from, to: s.range.to }, count: s.count, readAlong: s.readAlong === true };
     }
   } catch {
     // private mode or a bad value: the defaults
@@ -209,7 +207,6 @@ export default function PracticePage() {
         index={index}
         question={q}
         readAlong={settings.readAlong && readAlongSupported()}
-        lookAlikesWhileReading={settings.lookAlikesWhileReading}
         checking={checking}
         onCheck={() => setChecking(true)}
         onAnswer={answer}
@@ -391,25 +388,9 @@ function Setup({
             />
             <p className="text-xs text-muted mt-2 leading-relaxed">
               {settings.readAlong
-                ? "The mic listens as you recite. Each verse appears once you finish it; Peek shows the next word. You still judge Clean or Slipped yourself."
-                : "Recite aloud or silently, then press Check to reveal the passage and its look-alikes."}
+                ? "The mic listens as you recite and writes out what you have said; Peek shows the next word. Then check the passage and judge Clean or Slipped yourself."
+                : "Recite aloud or silently, then press Check to see the passage."}
             </p>
-            {settings.readAlong && (
-              <label className="flex items-start gap-2.5 mt-3 p-3 rounded-xl bg-ground border border-edge text-sm text-ink cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.lookAlikesWhileReading}
-                  onChange={(e) => onChange({ ...settings, lookAlikesWhileReading: e.target.checked })}
-                  className="mt-1 accent-[var(--primary)]"
-                />
-                <span>
-                  Show look-alikes while I recite
-                  <span className="block text-xs text-muted mt-0.5">
-                    Off: they stay hidden until you finish, then you can expand them all.
-                  </span>
-                </span>
-              </label>
-            )}
           </Field>
         )}
 
@@ -433,7 +414,6 @@ function Question({
   index,
   question: q,
   readAlong,
-  lookAlikesWhileReading,
   checking,
   onCheck,
   onAnswer,
@@ -441,7 +421,6 @@ function Question({
   index: PracticeIndex;
   question: PracticeQuestion;
   readAlong: boolean;
-  lookAlikesWhileReading: boolean;
   checking: boolean;
   onCheck: () => void;
   onAnswer: (slipped: boolean) => void;
@@ -466,9 +445,11 @@ function Question({
         <div className="text-sm text-ink-soft mt-3">Recite on to {to}.</div>
       </div>
 
-      {readAlong && !checking ? (
-        <ReadAlongPassage index={index} question={q} lookAlikesWhileReading={lookAlikesWhileReading} onCheck={onCheck} onAnswer={onAnswer} />
-      ) : !checking ? (
+      {checking ? (
+        <Review index={index} question={q} onAnswer={onAnswer} />
+      ) : readAlong ? (
+        <ReadAlongPassage index={index} question={q} onDone={onCheck} />
+      ) : (
         <div className="p-5">
           <button
             onClick={onCheck}
@@ -477,68 +458,82 @@ function Question({
             Check recitation
           </button>
         </div>
-      ) : (
-        <>
-          <div className="px-5 pt-4 flex flex-wrap items-center gap-2 text-xs text-muted">
-            <span className="font-medium text-ink-soft">
-              {start.key} – {end.key}
-            </span>
-            <span>·</span>
-            {q.traps === 0 ? (
-              <span>No look-alikes on these pages</span>
-            ) : (
-              <span>
-                {q.traps} {q.traps === 1 ? "verse has a look-alike" : "verses have look-alikes"} —{" "}
-                <span className="rounded px-1.5 py-0.5 text-ink font-medium" style={{ background: DIFF_BG }}>
-                  marked words
-                </span>{" "}
-                show where they part
-              </span>
-            )}
-          </div>
-          <Passage index={index} question={q} />
-          <div className="sticky bottom-0 p-4 bg-card/95 backdrop-blur border-t border-edge rounded-b-2xl flex gap-2">
-            <button
-              onClick={() => onAnswer(false)}
-              className="flex-1 bg-primary text-on-primary rounded-xl px-4 py-2.5 text-sm font-semibold hover:opacity-90 transition-opacity"
-            >
-              ✓ Clean
-            </button>
-            <button
-              onClick={() => onAnswer(true)}
-              className="flex-1 border border-[rgb(var(--danger-rgb)/0.4)] text-[rgb(var(--danger-rgb))] rounded-xl px-4 py-2.5 text-sm font-semibold hover:bg-[rgb(var(--danger-rgb)/0.1)] transition-colors"
-            >
-              ✗ Slipped
-            </button>
-            <Link
-              href={readerHref(start.key)}
-              className="border border-edge-strong text-muted rounded-xl px-3.5 py-2.5 text-sm font-medium hover:bg-card2 hover:text-ink transition-colors"
-            >
-              Reader
-            </Link>
-          </div>
-        </>
       )}
     </div>
   );
 }
 
 /**
- * The passage, as running text; a verse with a look-alike stands out on its own, with the look-alike beneath
- * it and, in both, the words where they part marked.
+ * After reciting: the passage as plain running text, to check against. Look-alikes stay out of the way until
+ * asked for: one button lays them out beneath their verses, with the words where they part marked.
  */
-function Passage({ index, question: q }: { index: PracticeIndex; question: PracticeQuestion }) {
+function Review({ index, question: q, onAnswer }: { index: PracticeIndex; question: PracticeQuestion; onAnswer: (slipped: boolean) => void }) {
+  const [lookAlikes, setLookAlikes] = useState(false);
+  return (
+    <>
+      <div className="px-5 pt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+        <span className="font-medium text-ink-soft">
+          {index.verses[q.start].key} – {index.verses[q.end].key}
+        </span>
+        {q.traps > 0 && (
+          <button
+            onClick={() => setLookAlikes((v) => !v)}
+            aria-expanded={lookAlikes}
+            className="ml-auto font-semibold text-gold-text hover:underline"
+          >
+            {lookAlikes ? "Hide look-alikes" : `Show look-alikes (${q.traps})`}
+          </button>
+        )}
+      </div>
+      {lookAlikes && (
+        <p className="px-5 pt-1 text-xs text-muted">
+          <span className="rounded px-1.5 py-0.5 text-ink font-medium" style={{ background: DIFF_BG }}>
+            Marked words
+          </span>{" "}
+          show where a verse parts from its look-alike.
+        </p>
+      )}
+      <Passage index={index} question={q} lookAlikes={lookAlikes} />
+      <div className="sticky bottom-0 p-4 bg-card/95 backdrop-blur border-t border-edge rounded-b-2xl flex gap-2">
+        <button
+          onClick={() => onAnswer(false)}
+          className="flex-1 bg-primary text-on-primary rounded-xl px-4 py-2.5 text-sm font-semibold hover:opacity-90 transition-opacity"
+        >
+          ✓ Clean
+        </button>
+        <button
+          onClick={() => onAnswer(true)}
+          className="flex-1 border border-[rgb(var(--danger-rgb)/0.4)] text-[rgb(var(--danger-rgb))] rounded-xl px-4 py-2.5 text-sm font-semibold hover:bg-[rgb(var(--danger-rgb)/0.1)] transition-colors"
+        >
+          ✗ Slipped
+        </button>
+        <Link
+          href={readerHref(index.verses[q.start].key)}
+          className="border border-edge-strong text-muted rounded-xl px-3.5 py-2.5 text-sm font-medium hover:bg-card2 hover:text-ink transition-colors"
+        >
+          Reader
+        </Link>
+      </div>
+    </>
+  );
+}
+
+/**
+ * The passage, as running text broken only where a surah starts. With `lookAlikes`, a verse with a look-alike
+ * stands out on its own, with the look-alike beneath it and, in both, the words where they part marked.
+ */
+function Passage({ index, question: q, lookAlikes }: { index: PracticeIndex; question: PracticeQuestion; lookAlikes: boolean }) {
   const blocks = useMemo(() => {
     const out: { surahStart: boolean; verses: number[]; trap: boolean }[] = [];
     for (let i = q.start; i <= q.end; i++) {
-      const trap = shownLookAlikes(index, i, 1).length > 0;
+      const trap = lookAlikes && shownLookAlikes(index, i, 1).length > 0;
       const surahStart = i > q.start && index.verses[i].ayah === 1;
       const last = out[out.length - 1];
       if (last && !trap && !last.trap && !surahStart) last.verses.push(i);
       else out.push({ surahStart, verses: [i], trap });
     }
     return out;
-  }, [index, q]);
+  }, [index, q, lookAlikes]);
 
   return (
     <div className="px-5 py-3 space-y-2">
@@ -547,21 +542,24 @@ function Passage({ index, question: q }: { index: PracticeIndex; question: Pract
         return (
           <Fragment key={first.key}>
             {block.surahStart && <div className="text-center text-xs text-muted pt-2">{first.tname}</div>}
-            {block.trap ? (
-              <TrapVerse index={index} i={block.verses[0]} />
-            ) : (
-              <p dir="rtl" lang="ar" className="font-quran text-xl leading-loose text-ink">
-                {block.verses.map((i) => (
-                  <Fragment key={i}>
-                    {index.verses[i].hafs.join(" ")}{"\u00a0"}<AyahNumber n={index.verses[i].ayah} />{" "}
-                  </Fragment>
-                ))}
-              </p>
-            )}
+            {block.trap ? <TrapVerse index={index} i={block.verses[0]} /> : <RunningText index={index} verses={block.verses} />}
           </Fragment>
         );
       })}
     </div>
+  );
+}
+
+function RunningText({ index, verses, children }: { index: PracticeIndex; verses: number[]; children?: ReactNode }) {
+  return (
+    <p dir="rtl" lang="ar" className="font-quran text-xl leading-loose text-ink">
+      {verses.map((i) => (
+        <Fragment key={i}>
+          {index.verses[i].hafs.join(" ")}{" "}<AyahNumber n={index.verses[i].ayah} />{" "}
+        </Fragment>
+      ))}
+      {children}
+    </p>
   );
 }
 
@@ -578,7 +576,7 @@ function TrapVerse({ index, i }: { index: PracticeIndex; i: number }) {
   return (
     <div className="rounded-lg bg-card2 px-3 py-2">
       <p dir="rtl" lang="ar" className="font-quran text-xl leading-loose text-ink">
-        <MarkedWords words={v.hafs} marks={own} />{"\u00a0"}<AyahNumber n={v.ayah} />
+        <MarkedWords words={v.hafs} marks={own} />{" "}<AyahNumber n={v.ayah} />
       </p>
       {lookAlikes.map((l) => (
         <LookAlikeNote key={l.other} index={index} i={i} other={l.other} />
@@ -662,153 +660,87 @@ function MarkedWords({ words, marks, trim = false }: { words: string[]; marks: W
 // ─── Read along ─────────────────────────────────────────────────
 
 /**
- * One slot per verse of the passage. The verse being recited shows only the words heard so far (Peek adds the
- * next one, a hint, not counted as recited); a recited verse fills in whole, a look-alike one with its note.
+ * While reciting: what has been heard so far, as plain running text (the verse being recited only up to the
+ * last word heard; Peek adds the next one, a hint, not counted as recited). Nothing else: no look-alikes, no
+ * markers. Once the whole passage is heard it moves on to the review, as Check does.
  */
-function ReadAlongPassage({
-  index,
-  question: q,
-  lookAlikesWhileReading,
-  onCheck,
-  onAnswer,
-}: {
-  index: PracticeIndex;
-  question: PracticeQuestion;
-  lookAlikesWhileReading: boolean;
-  onCheck: () => void;
-  onAnswer: (slipped: boolean) => void;
-}) {
+function ReadAlongPassage({ index, question: q, onDone }: { index: PracticeIndex; question: PracticeQuestion; onDone: () => void }) {
   const { listening, status, needsModel, progress, toggle } = useReadAlong(index, q);
   const [peek, setPeek] = useState<{ verse: number; words: number }>({ verse: -1, words: 0 });
-  const done = progress.current === null;
-  const [expanded, setExpanded] = useState(false);
-  const showLookAlikes = lookAlikesWhileReading || (done && expanded);
-  const lookAlikeCount = Array.from({ length: q.end - q.start + 1 }, (_, k) => shownLookAlikes(index, q.start + k, 1).length > 0).filter(Boolean).length;
+  const current = progress.current;
+
+  useEffect(() => {
+    if (current === null) onDone();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current]);
+  if (current === null) return null;
+
+  const v = index.verses[current];
+  const heard = progress.heard[current - q.start];
+  const peeked = peek.verse === current ? peek.words : 0;
+  const shown = Math.max(heard, peeked);
+  const recited = Array.from({ length: current - q.start }, (_, k) => q.start + k);
+  const left = q.end - current;
 
   return (
     <>
-      <div>
-        {Array.from({ length: q.end - q.start + 1 }, (_, k) => q.start + k).map((i) => {
-          const v = index.verses[i];
-          const heard = progress.heard[i - q.start];
-          const trap = shownLookAlikes(index, i, 1).length > 0;
-          if (progress.current === null || i < progress.current) {
-            return (
-              <div key={i} className="border-b border-edge last:border-b-0">
-                {trap && showLookAlikes ? (
-                  <div className="px-3 py-1">
-                    <TrapVerse index={index} i={i} />
-                  </div>
-                ) : (
-                  <p dir="rtl" lang="ar" className="font-quran text-xl leading-loose text-ink px-5 py-1">
-                    {v.hafs.join(" ")}{"\u00a0"}<AyahNumber n={v.ayah} />
-                    {trap && !showLookAlikes && (
-                      <span className="ml-2 align-middle rounded-full bg-gold/15 px-2 py-px font-sans text-[10.5px] font-semibold text-gold-text">look-alike</span>
-                    )}
-                  </p>
-                )}
-              </div>
-            );
-          }
-          if (i === progress.current) {
-            const peeked = peek.verse === i ? peek.words : 0;
-            const shown = Math.max(heard, peeked);
-            return (
-              <div key={i} className="px-5 py-3 bg-primary/10 border-b border-edge">
-                <div className="flex items-center gap-2 text-xs text-muted">
-                  <span>
-                    {v.key} · {heard} of {v.words.length} words heard
-                  </span>
-                  <button
-                    onClick={() => setPeek({ verse: i, words: peekNext(heard, peeked, v.words.length) })}
-                    disabled={shown >= v.words.length}
-                    className="ml-auto rounded-full border border-gold/50 bg-gold/15 px-3 py-0.5 font-semibold text-gold-text disabled:opacity-40"
-                  >
-                    Peek next word
-                  </button>
-                </div>
-                <p dir="rtl" lang="ar" className="font-quran text-xl leading-loose text-ink min-h-[2em]">
-                  {v.hafs.slice(0, heard).join(" ")}
-                  {shown > heard && (
-                    <>
-                      {heard > 0 && " "}
-                      <span className="rounded px-1 bg-[var(--next-bg)] text-[var(--next-ink)] shadow-[0_0_0_1.5px_var(--next-ring)]">
-                        {v.hafs.slice(heard, shown).join(" ")}
-                      </span>
-                    </>
-                  )}{" "}
-                  <span className="text-faint">…</span>
-                </p>
-              </div>
-            );
-          }
-          return (
-            <div key={i} className="px-5 py-1.5 border-b border-edge last:border-b-0 text-xs text-muted opacity-60">
-              {v.key}
-              {trap && <span className="ml-2 rounded-full bg-gold/15 px-2 py-px text-[10.5px] font-semibold text-gold-text">look-alike</span>}
-            </div>
-          );
-        })}
+      <div className="px-5 py-3">
+        <RunningText index={index} verses={recited}>
+          {v.hafs.slice(0, heard).join(" ")}
+          {shown > heard && (
+            <>
+              {heard > 0 && " "}
+              <span className="rounded px-1 bg-[var(--next-bg)] text-[var(--next-ink)] shadow-[0_0_0_1.5px_var(--next-ring)]">
+                {v.hafs.slice(heard, shown).join(" ")}
+              </span>
+            </>
+          )}{" "}
+          <span className="text-faint">…</span>
+        </RunningText>
+        <div className="flex items-center gap-2 text-xs text-muted mt-1">
+          <span className="tabular-nums">
+            {v.key}
+            {left > 0 && ` · ${left} more ${left === 1 ? "verse" : "verses"}`}
+          </span>
+          <button
+            onClick={() => setPeek({ verse: current, words: peekNext(heard, peeked, v.words.length) })}
+            disabled={shown >= v.words.length}
+            className="ml-auto rounded-full border border-gold/50 bg-gold/15 px-3 py-0.5 font-semibold text-gold-text disabled:opacity-40"
+          >
+            Peek next word
+          </button>
+        </div>
       </div>
 
-      {done && lookAlikeCount > 0 && !lookAlikesWhileReading && (
-        <div className="px-5 py-3 border-t border-edge">
+      <div className="p-4 border-t border-edge space-y-2">
+        <div className="flex gap-2">
           <button
-            onClick={() => setExpanded((e) => !e)}
-            aria-expanded={expanded}
-            className="text-sm font-semibold text-gold-text hover:underline"
+            onClick={toggle}
+            aria-pressed={listening}
+            className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 ${
+              listening ? "bg-[rgb(var(--danger-rgb))] text-white" : "bg-primary text-on-primary"
+            }`}
           >
-            {expanded ? "Hide look-alikes" : `Show look-alikes (${lookAlikeCount} ${lookAlikeCount === 1 ? "verse" : "verses"})`}
-          </button>
-        </div>
-      )}
-
-      {done ? (
-        <div className="sticky bottom-0 p-4 bg-card/95 backdrop-blur border-t border-edge rounded-b-2xl flex gap-2">
-          <button
-            onClick={() => onAnswer(false)}
-            className="flex-1 bg-primary text-on-primary rounded-xl px-4 py-2.5 text-sm font-semibold hover:opacity-90 transition-opacity"
-          >
-            ✓ Clean
+            {listening ? "Stop listening" : "Start listening"}
           </button>
           <button
-            onClick={() => onAnswer(true)}
-            className="flex-1 border border-[rgb(var(--danger-rgb)/0.4)] text-[rgb(var(--danger-rgb))] rounded-xl px-4 py-2.5 text-sm font-semibold hover:bg-[rgb(var(--danger-rgb)/0.1)] transition-colors"
+            onClick={onDone}
+            className="border border-edge-strong text-ink rounded-xl px-4 py-2.5 text-sm font-medium hover:bg-card2 transition-colors"
           >
-            ✗ Slipped
+            Check
           </button>
         </div>
-      ) : (
-        <div className="p-4 border-t border-edge space-y-2">
-          <div className="flex gap-2">
-            <button
-              onClick={toggle}
-              aria-pressed={listening}
-              className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 ${
-                listening ? "bg-[rgb(var(--danger-rgb))] text-white" : "bg-primary text-on-primary"
-              }`}
-            >
-              {listening ? "Stop listening" : "Start listening"}
-            </button>
-            <button
-              onClick={onCheck}
-              className="border border-edge-strong text-ink rounded-xl px-4 py-2.5 text-sm font-medium hover:bg-card2 transition-colors"
-            >
-              Check
-            </button>
-          </div>
-          {status && (
-            <p className="text-xs text-muted" data-testid="read-along-status">
-              {status}{" "}
-              {needsModel && (
-                <Link href="/voice" className="text-primary font-semibold hover:underline">
-                  Voice settings
-                </Link>
-              )}
-            </p>
-          )}
-        </div>
-      )}
+        {status && (
+          <p className="text-xs text-muted" data-testid="read-along-status">
+            {status}{" "}
+            {needsModel && (
+              <Link href="/voice" className="text-primary font-semibold hover:underline">
+                Voice settings
+              </Link>
+            )}
+          </p>
+        )}
+      </div>
     </>
   );
 }
